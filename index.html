@@ -44,38 +44,71 @@
   <div id="resultado" class="espera">Iniciando cámara...</div>
 
   <script>
+    const URL_EXEC = "https://script.google.com/macros/s/AKfycbyetTfY6rv61FPVOPJEjyUg3cMEfAjb__SCbUpePKWsPdmFkO39Q0vNeXPCpvXBM4uTnw/execT";
     const div = document.getElementById("resultado");
+    let bloqueado = false;
 
-    function estado(texto, esError) {
-      div.className = esError ? "error" : "espera";
+    function estado(texto, esError, esOk) {
+      if (esOk) {
+        div.className = "ok";
+      } else if (esError) {
+        div.className = "error";
+      } else {
+        div.className = "espera";
+      }
       div.innerHTML = texto;
     }
 
-    estado("1. Comprobando navegador...", false);
+    function validarEnServidor(decodedText) {
+      if (bloqueado) return;
+      bloqueado = true;
+
+      estado("Verificando QR...", false, false);
+
+      const url = URL_EXEC + "?qr=" + encodeURIComponent(decodedText);
+
+      fetch(url)
+        .then(function(res) {
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+          return res.json();
+        })
+        .then(function(data) {
+          estado(data.mensaje || "Sin mensaje", !data.valido, Boolean(data.valido));
+          setTimeout(function() { bloqueado = false; }, 2500);
+        })
+        .catch(function(err) {
+          estado("❌ Error al conectar con Apps Script:<br><small>" + (err && (err.message || err)) + "</small>", true, false);
+          setTimeout(function() { bloqueado = false; }, 2500);
+        });
+    }
+
+    estado("1. Comprobando navegador...", false, false);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      estado("❌ El navegador no permite getUserMedia aquí.<br><small>Protocolo: " + location.protocol + "</small>", true);
+      estado("❌ El navegador no permite getUserMedia aquí.<br><small>Protocolo: " + location.protocol + "</small>", true, false);
     } else {
-      estado("2. Pidiendo permiso de cámara...", false);
+      estado("2. Pidiendo permiso de cámara...", false, false);
 
       navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
         .then(function(stream) {
-          stream.getTracks().forEach(t => t.stop());
-          estado("✅ Permiso concedido y cámara accesible. Ahora arrancamos el lector...", false);
+          stream.getTracks().forEach(function(t) { t.stop(); });
+          estado("✅ Permiso concedido. Arrancando lector...", false, false);
 
           const html5QrCode = new Html5Qrcode("reader");
           html5QrCode.start(
             { facingMode: "environment" },
             { fps: 10, qrbox: { width: 250, height: 250 } },
             function(decodedText) {
-              alert("QR leído: " + decodedText);
+              validarEnServidor(decodedText);
             }
           ).catch(function(err) {
-            estado("❌ Falló html5QrCode.start:<br><small>" + (err.name || err.message || err) + "</small>", true);
+            estado("❌ Falló html5QrCode.start:<br><small>" + (err.name || err.message || err) + "</small>", true, false);
           });
         })
         .catch(function(err) {
-          estado("❌ Falló getUserMedia:<br><small>" + (err.name || "") + " - " + (err.message || err) + "</small>", true);
+          estado("❌ Falló getUserMedia:<br><small>" + (err.name || "") + " - " + (err.message || err) + "</small>", true, false);
         });
     }
   </script>
