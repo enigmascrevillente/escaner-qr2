@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Escáner Control de Acceso</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      padding: 15px;
+      background: #111;
+      color: #fff;
+    }
+    #reader {
+      width: 100%;
+      max-width: 400px;
+      margin: auto;
+    }
+    #resultado {
+      margin-top: 20px;
+      padding: 20px;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .ok {
+      background: #1b5e20;
+      border: 2px solid #4caf50;
+    }
+    .error {
+      background: #b71c1c;
+      border: 2px solid #f44336;
+    }
+    .espera {
+      background: #333;
+    }
+  </style>
+</head>
+<body>
+  <h2>Control de Acceso</h2>
+  <div id="reader"></div>
+  <div id="resultado" class="espera">Iniciando cámara...</div>
+
+  <script>
+    const div = document.getElementById("resultado");
+
+    function estado(texto, esError) {
+      div.className = esError ? "error" : "espera";
+      div.innerHTML = texto;
+    }
+
+    estado("1. Comprobando navegador...", false);
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      estado("❌ El navegador no permite getUserMedia aquí.<br><small>Protocolo: " + location.protocol + "</small>", true);
+    } else {
+      estado("2. Pidiendo permiso de cámara...", false);
+
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        .then(function(stream) {
+          stream.getTracks().forEach(t => t.stop());
+          estado("✅ Permiso concedido y cámara accesible. Ahora arrancamos el lector...", false);
+
+          const html5QrCode = new Html5Qrcode("reader");
+          html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 250, height: 250 } },
+            function(decodedText) {
+              alert("QR leído: " + decodedText);
+            }
+          ).catch(function(err) {
+            estado("❌ Falló html5QrCode.start:<br><small>" + (err.name || err.message || err) + "</small>", true);
+          });
+        })
+        .catch(function(err) {
+          estado("❌ Falló getUserMedia:<br><small>" + (err.name || "") + " - " + (err.message || err) + "</small>", true);
+        });
+    }
+  </script>
+</body>
+</html>
